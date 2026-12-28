@@ -1,6 +1,6 @@
 # Start a Radical port
 
-Use **Use this template** on GitHub to create a repository for one game. This is a code-only starting point for [Radical](https://github.com/xob0t/radical), a Unity-compatible runtime for PC and PS Vita. No game or proprietary SDK files are included.
+[Create a repository from this template](https://github.com/xob0t/radical-port-template/generate) for one game. This is a code-only starting point for [Radical](https://github.com/xob0t/radical), a Unity-compatible runtime for PC and PS Vita. No game or proprietary SDK files are included.
 
 ## First checkout
 
@@ -29,6 +29,16 @@ The browser checker is now in `work/web-site/`. Serve the directory over localho
 
 The workflow tests both initializers on synthetic inputs. With a committed game pack it also stages the install checker. Enable GitHub Pages with GitHub Actions as its source, then manually run the workflow on main with **publish** selected. The workflow never publishes on a pull request.
 
-For a direct-Mono VPK builder, adapt `web/builder.py` and `web/config.json`. Supply your port's .NET WASM translator, public toolchain and package metadata as a [format-3 browser base](https://github.com/xob0t/radical/blob/6a098bf92bfc8df36fbc1aaed2292f97f6c62f3a/docs/web-builder.md). Run `python -I port.py web --base <public-base> --out work/release-site`. Update the workflow to prepare that base and stage with `--base` before publishing a VPK builder. The starter supplies the UI, Python worker, compiler orchestration and streaming VPK writer. IL2CPP ports need their own browser Rewind adapter.
+### Build VPKs in the browser
+
+Radical provides the UI, Python worker, .NET loader, ARM compiler workers and streaming VPK writer. IL2CPP ports also need a custom Rewind adapter.
+
+For a direct-Mono port, adapt `web/builder.py` to select the game files and set `packageName` in `web/config.json`. Prepare your port's .NET WASM translator, public toolchain and package metadata as a [format-3 browser base](https://github.com/xob0t/radical/blob/39d565b73c4926214609054ab33e5aea2dd03644/docs/web-builder.md). Install UnityPy and tpk-ar in the staging environment. If the base is in `work/public-base`, stage the site with the following command.
+
+```sh
+python -I port.py web --base work/public-base --out work/release-site
+```
+
+Test the staged site with your local install. Before publishing, update the workflow to prepare the base and pass `--base` when staging the site.
 
 Pin the engine checkout and reusable Pages workflow to the same tested Radical commit. Keep private setup, game files, recovered sources, binaries and captures out of Git and Pages. Replace this README with the supported builds, controls, installation steps and verification results for your game.
