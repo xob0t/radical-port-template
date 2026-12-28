@@ -1,1 +1,0 @@
-Run the initializer in the root README to create game-pack.json. Declare the assemblies you repair and any required pass_sources, rules, replacements and Vita settings in that file. Put original port code in passes/ and compat/, and original Vita shader sources in cg/. Keep the original game folder outside the repository.
