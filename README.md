@@ -2,6 +2,12 @@
 
 [Create a repository from this template](https://github.com/xob0t/radical-port-template/generate) for one game. This is a code-only starting point for [Radical](https://github.com/xob0t/radical), a Unity-compatible runtime for PC and PS Vita. No game or proprietary SDK files are included.
 
+## Start with a coding agent
+
+After creating your repository, set `GAME_ROOT` to the installed game folder and point the agent at the port checkout. Give it the build label and one action you want to see. Adapt this prompt to your game.
+
+> Follow AGENTS.md and Radical's port workflow. Use my installed build to get from the title screen into gameplay on PC. Prove that the first controller press works by comparing a scripted run with a control. Report the last verified action, the first failure and how to reproduce it. Keep all game files local.
+
 ## First checkout
 
 Use Python 3.11 or newer. Check out Radical beside this repository or set `RADICAL_ROOT`. Keep a clean installed copy outside the repo. Use `GAME_ROOT` for that folder or pass `--game` to commands that need the install.
@@ -18,6 +24,8 @@ The initializer recognizes direct Mono and IL2CPP. It writes relative paths and 
 The browser checker is now in `work/web-site/`. Serve the directory over localhost or HTTPS. Choose a new output path under `work/` with `--out` when restaging. The checker uses the game pack's build identities and reads files locally.
 
 ## Bring up the game
+
+Follow the [Radical port workflow](https://github.com/xob0t/radical/blob/main/docs/port-workflow.md) for the checks at each milestone. [AGENTS.md](AGENTS.md) gives coding agents the same sequence and explains what to record at handoff.
 
 1. Read Radical's [plan](https://github.com/xob0t/radical/blob/main/docs/plan.md), [build instructions](https://github.com/xob0t/radical/blob/main/docs/build.md) and [game pack reference](https://github.com/xob0t/radical/blob/main/docs/game-pack.md). Build the engine. Set `MONO_CECIL` to the required Mono.Cecil assembly. IL2CPP also needs `REWIND_EXE` and `REWIND_SIGNATURES`.
 2. Declare the game's offline passes, middleware replacements, shader sources and assembly rules in `recovered/game-pack.json`. Disable store integration in the port before launching. Never run the shipped executable or shipped GameAssembly to test a port.
