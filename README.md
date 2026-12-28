@@ -2,6 +2,12 @@
 
 [Create a repository from this template](https://github.com/xob0t/radical-port-template/generate) for one game. This is a code-only starting point for [Radical](https://github.com/xob0t/radical), a Unity-compatible runtime for PC and PS Vita. No game or proprietary SDK files are included.
 
+## Start with a coding agent
+
+Point the agent at your checkout and adapt this prompt to your next goal.
+
+> Read AGENTS.md and help me get this game playable on PC. Compare it with Unity where possible and tell me what works, what differs and what to try next.
+
 ## First checkout
 
 Use Python 3.11 or newer. Check out Radical beside this repository or set `RADICAL_ROOT`. Keep a clean installed copy outside the repo. Use `GAME_ROOT` for that folder or pass `--game` to commands that need the install.
@@ -19,11 +25,14 @@ The browser checker is now in `work/web-site/`. Serve the directory over localho
 
 ## Bring up the game
 
+The [Radical port workflow](https://github.com/xob0t/radical/blob/main/docs/port-workflow.md) has examples from existing ports. Adapt these steps to your game.
+
 1. Read Radical's [plan](https://github.com/xob0t/radical/blob/main/docs/plan.md), [build instructions](https://github.com/xob0t/radical/blob/main/docs/build.md) and [game pack reference](https://github.com/xob0t/radical/blob/main/docs/game-pack.md). Build the engine. Set `MONO_CECIL` to the required Mono.Cecil assembly. IL2CPP also needs `REWIND_EXE` and `REWIND_SIGNATURES`.
 2. Declare the game's offline passes, middleware replacements, shader sources and assembly rules in `recovered/game-pack.json`. Disable store integration in the port before launching. Never run the shipped executable or shipped GameAssembly to test a port.
 3. Run `python -I port.py build --unity <unity-version>`. Add `--2d` for ports without Physics3D and navigation. The command builds a Windows x64 dn2cpp package, generates schemas and audits icalls. Rerun the audit with `python -I port.py audit` and the same 2D setting. Trace missing and stubbed calls and fix critical gaps before playtesting.
 4. Once the offline package is ready, use `python -I port.py run --frames 120` for a hidden, muted check. Add `--route scripts/gates/<route>` for repeatable input. Logs and generated data stay under `work/`.
-5. Add the Vita settings, title ID and asset staging required by the game. Configure the [local build host](https://github.com/xob0t/radical/blob/main/docs/local-config.md), then use `python -I port.py vita`. Read [Vita packaging](https://github.com/xob0t/radical/blob/main/docs/vita-game.md) and [console locking](https://github.com/xob0t/radical/blob/main/docs/vita-console.md) before using hardware.
+5. Compare representative gameplay with Unity to establish a PC baseline for Vita tuning.
+6. Add the Vita settings, title ID and asset staging required by the game. Configure the [local build host](https://github.com/xob0t/radical/blob/main/docs/local-config.md), then use `python -I port.py vita`. Read [Vita packaging](https://github.com/xob0t/radical/blob/main/docs/vita-game.md) and [console locking](https://github.com/xob0t/radical/blob/main/docs/vita-console.md) before using hardware.
 
 ## Publish a browser site
 
