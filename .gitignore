@@ -1,0 +1,12 @@
+/work/
+**/__pycache__/
+*.pyc
+*.dll
+*.exe
+*.vpk
+*.bin
+*.wasm
+**/obj/
+**/bin/
+/AGENTS.local.md
+/local.json

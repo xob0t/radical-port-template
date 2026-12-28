@@ -1,0 +1,1 @@
+Add deterministic input scripts here for the title screen and representative gameplay. Use the [Radical run harness](https://github.com/xob0t/radical/blob/main/docs/run-harness.md) format. Pass a route to port.py run with --route and a bounded --frames value. Compare the log, icall report and expected scene or state under work/run before treating the route as a regression test.
