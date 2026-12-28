@@ -29,4 +29,8 @@ Check `radical.log` and `icall-report.txt`. Use `RADICAL_RENDER_SHOT=170,350,450
 
 Commit the adapted route and its assertion in the port. Keep logs, captures and saves under `work/`. For example, a port that emits `PORT_TRACE scene=arena` can register `"traces": ["PORT_TRACE "]` on the game and `"expect": ["scene=arena"]` on the action route. Check the control separately for the absence of that marker. Use a port test for ordered events or changing values.
 
+## Compare with Unity
+
+Keep an independent Unity reference for each case. Record the build, starting save fixture, pad identity, input timing and the observed event used to align the runs. Compare the menu state, number of confirmation events and resulting movement at that point. Keep raw captures in `work/` and commit the comparison logic with the route. A matching pair of Radical runs alone establishes repeatability.
+
 See the [input grammar](https://github.com/xob0t/radical/blob/main/runtime/input/script.cpp), [run harness](https://github.com/xob0t/radical/blob/main/docs/run-harness.md) and [gate registration](https://github.com/xob0t/radical/blob/main/docs/gate.md).
