@@ -49,7 +49,9 @@ class TemplateTests(unittest.TestCase):
         self.assertNotIn("packageName", config)
         self.assertFalse(list(site.rglob("*.dll")))
         self.cli("web", "--out", "web", ok=False)
-        self.cli("run", "--frames", "0", ok=False)
+        invalid = self.cli("run", "--frames", "0", ok=False)
+        self.assertEqual(invalid.returncode, 2)
+        self.assertIn("--frames must be positive", invalid.stderr)
         return config["game"]
 
     def test_mono(self):
@@ -65,6 +67,45 @@ class TemplateTests(unittest.TestCase):
         metadata.write_bytes(b"metadata")
         (self.game / "GameAssembly.dll").write_bytes(b"binary")
         self.initialize("il2cpp")
+
+    def test_run_uses_verified_offline_package_and_route(self):
+        metadata = self.game / "Demo_Data/il2cpp_data/Metadata/global-metadata.dat"
+        metadata.parent.mkdir(parents=True)
+        metadata.write_bytes(b"metadata")
+        (self.game / "GameAssembly.dll").write_bytes(b"shipped")
+        self.cli("init", "--name", "demo", "--version", "v1")
+        work = self.port / "work"
+        package = work / "recovered-build/x64-dn2cpp"
+        package.mkdir(parents=True)
+        dll = package / "GameAssembly.dll"
+        dll.write_bytes(b"offline")
+        pack = build.packs.load(self.port / "recovered")
+        (package / "build-info.json").write_text(json.dumps({
+            "pack_digest": pack.digest, "game_build": "v1", "backend": "dn2cpp", "replaced": [],
+            dll.name: build.sha256(dll),
+        }))
+        route = self.port / "input script.txt"
+        route.touch()
+        script = str(self.port / "port.py")
+        argv = [script, "run", "--frames", "7", "--route", str(route)]
+        env = dict(RADICAL_ROOT=str(ENGINE), GAME_ROOT=str(self.game), RADICAL_RENDER_SHOT="5")
+        inherited = dict(env, Radical_Audio="device", radical_window="normal", RADICAL_AUDIO="device")
+        with mock.patch.object(sys, "argv", argv), mock.patch.object(os, "environ", inherited), \
+                mock.patch("subprocess.run") as run:
+            runpy.run_path(script, run_name="__main__")
+            run.assert_called_once_with(
+                [ENGINE / "build/radical.exe", "--game", self.game, "--game-assembly", dll,
+                 "--work", work, "--schemas", work / "typetrees", "--frames", "7"],
+                cwd=work, env=dict(env, RADICAL_WINDOW="hidden", RADICAL_AUDIO="null",
+                                   RADICAL_FIXED_DT="1", RADICAL_INPUT_SCRIPT=str(route)), check=True)
+            run.reset_mock()
+            dll.write_bytes(b"changed")
+            with self.assertRaisesRegex(SystemExit, "build again"):
+                runpy.run_path(script, run_name="__main__")
+            dll.unlink()
+            with self.assertRaisesRegex(SystemExit, "build first"):
+                runpy.run_path(script, run_name="__main__")
+            run.assert_not_called()
 
     def test_optional_vita_target(self):
         dll = self.game / "Demo_Data/Managed/Assembly-CSharp.dll"
