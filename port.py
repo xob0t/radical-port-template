@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -79,21 +80,19 @@ def audit(args, work=WORK, config="Release"):
 
 def run(game, frames, route):
     # Adapted from xob0t/superhot-radical port.py (MIT, copyright 2026 xob0t).
-    sys.path.insert(0, str(TOOLS / "recovered"))
-    import build
-    pack = build.packs.load(PACK)
-    checked = build.check_game(game, pack)
-    dll = PACKAGE / "GameAssembly.dll"
-    info = json.loads((PACKAGE / "build-info.json").read_text(encoding="utf-8"))
-    if (info["pack_digest"] != pack.digest or info["game_build"] != checked.build or
-            info["backend"] != "dn2cpp" or info[dll.name] != digest(dll)):
-        sys.exit("Rebuild the offline package for this install and pack.")
-    env = dict(os.environ, RADICAL_WINDOW="hidden", RADICAL_AUDIO="null", RADICAL_FIXED_DT="1")
+    if not 1 <= frames <= 2147483647:
+        raise ValueError("--frames must be positive and fit a signed 32-bit integer")
+    dn2cpp_command = runpy.run_path(str(TOOLS / "coverage/common.py")).get("dn2cpp_command")
+    if dn2cpp_command is None:
+        sys.exit(f"Update Radical at {ENGINE} for verified dn2cpp launches.")
+    cmd = dn2cpp_command(ENGINE / "build/radical.exe", game, WORK, WORK / "typetrees", frames,
+                         pack=PACK, package=PACKAGE)
+    forced = dict(RADICAL_WINDOW="hidden", RADICAL_AUDIO="null", RADICAL_FIXED_DT="1")
     if route:
-        env["RADICAL_INPUT_SCRIPT"] = str(route.resolve(strict=True))
-    subprocess.run([ENGINE / "build/radical.exe", "--game", game, "--game-assembly", dll,
-                    "--work", WORK, "--schemas", WORK / "typetrees", "--frames", str(frames)],
-                   cwd=WORK, env=env, check=True)
+        forced["RADICAL_INPUT_SCRIPT"] = str(route.resolve(strict=True))
+    env = {k: v for k, v in os.environ.items() if k.upper() not in forced}
+    env.update(forced)
+    subprocess.run(cmd, cwd=WORK, env=env, check=True)
 
 
 def main():
@@ -136,6 +135,8 @@ def main():
     sys.path.insert(0, str(TOOLS))
     import port_locate
     api = {"pipeline": 4, "port_helpers": 1}
+    if args.command == "run":
+        api["run_harness"] = 3
     if args.command == "web":
         api["web_site"] = 1
     if args.command == "vita" or (args.command == "init" and args.target == "vita"):
@@ -160,9 +161,10 @@ def main():
             parser.error("Use --target vita and --title-id together")
         return initialize(args, game)
     if args.command == "run":
-        if not 1 <= args.frames <= 2147483647:
-            parser.error("--frames must be positive and fit a signed 32-bit integer")
-        return run(game, args.frames, args.route)
+        try:
+            return run(game, args.frames, args.route)
+        except ValueError as error:
+            parser.error(str(error))
     stages = ["recover", "repair", "link", "il2cpp", "package"]
     if args.command == "vita":
         stages.append("vpk")
