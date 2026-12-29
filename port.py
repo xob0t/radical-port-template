@@ -66,9 +66,15 @@ def initialize(args, game):
     print("Review the pins and assembly names in recovered/game-pack.json before committing.")
 
 
-def audit(two_d):
-    switches = ["--no-physics3d", "--no-navmesh"] if two_d else []
-    tool("audit_icalls.py", "--cpp-dir", PACKAGE / "cpp", *switches)
+def audit(args, work=WORK, config="Release"):
+    # PC packaging leaves the generated sources in the transpiler's output tree.
+    cpp = work.resolve() / "recovered" / f"x64-{config.lower()}-dn2cpp" / "il2cpp/cpp"
+    switches = []
+    if args.two_d or args.physics3d is False:
+        switches.append("--no-physics3d")
+    if args.two_d or args.navmesh is False:
+        switches.append("--no-navmesh")
+    tool("audit_icalls.py", "--cpp-dir", cpp, *switches)
 
 
 def run(game, frames, route):
@@ -105,9 +111,16 @@ def main():
     web.add_argument("--out", type=Path, default=WORK / "web-site")
     build = commands.add_parser("build", help="build an offline Windows package and audit icalls")
     build.add_argument("--unity", required=True, nargs="+", help="Unity schema versions")
-    scan = commands.add_parser("audit")
+    scan = commands.add_parser("audit", help="repeat the audit on generated Windows x64 dn2cpp sources")
+    scan.add_argument("--work", type=Path, default=WORK, help="pipeline work root (default: work/)")
+    scan.add_argument("--config", choices=["Release", "Master"], default="Release")
     for command in (scan, build):
-        command.add_argument("--2d", dest="two_d", action="store_true")
+        command.add_argument("--physics3d", action=argparse.BooleanOptionalAction,
+                             help="audit with RADICAL_PHYSICS3D (default: on)")
+        command.add_argument("--navmesh", action=argparse.BooleanOptionalAction,
+                             help="audit with RADICAL_NAVMESH (default: on)")
+        command.add_argument("--2d", dest="two_d", action="store_true",
+                             help="shorthand for --no-physics3d --no-navmesh")
     vita = commands.add_parser("vita", help="build the configured Vita package on the local-config host")
     launch = commands.add_parser("run", help="bounded, hidden and muted PC run")
     launch.add_argument("--frames", type=int, required=True)
@@ -115,6 +128,8 @@ def main():
     for command in (init, build, vita, launch):
         command.add_argument("--game", type=Path, default=os.environ.get("GAME_ROOT"))
     args = parser.parse_args()
+    if args.command in ("build", "audit") and args.two_d and (args.physics3d or args.navmesh):
+        parser.error("--2d conflicts with --physics3d and --navmesh")
     if not (TOOLS / "port_locate.py").is_file():
         parser.error("Set RADICAL_ROOT or check out Radical beside this port.")
     os.environ["RADICAL_ROOT"] = str(ENGINE)
@@ -136,7 +151,7 @@ def main():
         return tool("web-builder/stage_port.py", "--port", ROOT, "--out", out,
                     *(["--base", args.base.resolve()] if args.base else []))
     if args.command == "audit":
-        return audit(args.two_d)
+        return audit(args, args.work, args.config)
     if not args.game:
         parser.error("Set GAME_ROOT or pass --game")
     game = args.game.resolve(strict=True)
@@ -156,7 +171,7 @@ def main():
     tool("recovered/build.py", "--pack", PACK, "--work", WORK, "--backend", "dn2cpp",
          "--game", game, "--arch", "armv7" if args.command == "vita" else "x64", *stages)
     if args.command == "build":
-        audit(args.two_d)
+        audit(args)
 
 
 if __name__ == "__main__":

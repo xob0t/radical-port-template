@@ -2,14 +2,18 @@
 import json
 import os
 from pathlib import Path
+import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 ENGINE = Path(os.environ.get("RADICAL_ROOT") or ROOT.parent / "radical").resolve()
+sys.path.insert(0, str(ENGINE / "tools/recovered"))
+import build
 
 
 class TemplateTests(unittest.TestCase):
@@ -83,3 +87,45 @@ class TemplateTests(unittest.TestCase):
         (self.game / "Demo_Data").mkdir(parents=True)
         self.cli("init", "--name", "demo", "--version", "1", ok=False)
         self.assertFalse((self.port / "recovered/game-pack.json").exists())
+
+    def test_audit_generated_sources(self):
+        for config, work, options, expected, status in [
+            ("Release", "work", [], "physics3d=ON  navmesh=ON", 0),
+            ("Master", "other work", ["--no-physics3d", "--navmesh"], "physics3d=OFF  navmesh=ON", 0),
+            ("Release", "work", ["--physics3d", "--no-navmesh"], "physics3d=ON  navmesh=OFF", 1),
+            ("Release", "work", ["--2d"], "physics3d=OFF  navmesh=OFF", 1),
+        ]:
+            with self.subTest(config=config, options=options):
+                args = build.parser().parse_args(["--arch", "x64", "--backend", "dn2cpp", "--config", config])
+                with mock.patch.object(build, "WORK", self.port / work):
+                    cpp = build.Paths(args).il2cpp_out / "cpp"
+                cpp.mkdir(parents=True, exist_ok=True)
+                (cpp / "generated.cpp").write_text(
+                    'dn2cpp_radical_resolve_icall("UnityEngine.AI.NavMeshAgent::get_speed()");\n'
+                    'dn2cpp_radical_resolve_icall("UnityEngine.Demo::Missing()");\n', encoding="utf-8")
+                if config == "Master":
+                    options += ["--work", work, "--config", config]
+                result = self.cli("audit", *options, ok=status == 0)
+                self.assertEqual(result.returncode, status)
+                self.assertIn(str(cpp.resolve()), result.stdout)
+                self.assertIn(expected, result.stdout)
+                self.assertIn("[STUB] UnityEngine.Demo::Missing()", result.stdout)
+                if status:
+                    self.assertIn("[VITA-GAP] UnityEngine.AI.NavMeshAgent::get_speed()", result.stdout)
+
+    def test_build_audits_pipeline_output(self):
+        self.game.mkdir()
+        script = self.port / "port.py"
+        argv = [str(script), "build", "--game", str(self.game), "--unity", "2020.3.1f1", "--no-navmesh"]
+        with mock.patch.object(sys, "argv", argv), mock.patch.dict(os.environ, RADICAL_ROOT=str(ENGINE)), \
+                mock.patch("subprocess.run") as run:
+            runpy.run_path(str(script), run_name="__main__")
+        _, pipeline, audit = [call.args[0] for call in run.call_args_list]
+        args = build.parser().parse_args(list(map(str, pipeline[3:])))
+        with mock.patch.object(build, "WORK", Path(args.work)):
+            cpp = build.Paths(args).il2cpp_out / "cpp"
+        self.assertEqual(audit[2:], [ENGINE / "tools/audit_icalls.py", "--cpp-dir", cpp, "--no-navmesh"])
+
+    def test_conflicting_audit_options(self):
+        for feature in ("--physics3d", "--navmesh"):
+            self.assertIn("--2d conflicts", self.cli("audit", "--2d", feature, ok=False).stderr)
