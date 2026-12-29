@@ -52,6 +52,9 @@ def tool(script, *args):
 
 def initialize(args, game):
     doc = new_pack(game, args.name, args.version, args.data)
+    if args.target == "vita":
+        doc["vita"] = {"title_id": args.title_id, "title": args.name,
+                       "data": f"ux0:radical-data/{args.title_id}/Data", "platform": "WindowsPlayer"}
     PACK.mkdir(exist_ok=True)
     text = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
     with tempfile.TemporaryDirectory(dir=WORK) as temp:
@@ -94,6 +97,8 @@ def main():
     init.add_argument("--name", required=True)
     init.add_argument("--version", required=True, help="build label")
     init.add_argument("--data", help="name of the Unity *_Data directory")
+    init.add_argument("--target", choices=["vita"], help="also configure a target in the pack")
+    init.add_argument("--title-id", help="unique Vita title ID, four capital letters and five digits")
     commands.add_parser("check", help="validate the pack without a game install")
     web = commands.add_parser("web", help="stage a browser site in a new work/ directory")
     web.add_argument("--base", type=Path, help="port-generated public browser base for direct Mono")
@@ -118,7 +123,7 @@ def main():
     api = {"pipeline": 4, "port_helpers": 1}
     if args.command == "web":
         api["web_site"] = 1
-    if args.command == "vita":
+    if args.command == "vita" or (args.command == "init" and args.target == "vita"):
         api["vita_target"] = 10
     port_locate.check_api(ENGINE, api, api)
     WORK.mkdir(exist_ok=True)
@@ -136,6 +141,8 @@ def main():
         parser.error("Set GAME_ROOT or pass --game")
     game = args.game.resolve(strict=True)
     if args.command == "init":
+        if bool(args.target) != bool(args.title_id):
+            parser.error("Use --target vita and --title-id together")
         return initialize(args, game)
     if args.command == "run":
         if not 1 <= args.frames <= 2147483647:

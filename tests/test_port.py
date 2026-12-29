@@ -35,6 +35,8 @@ class TemplateTests(unittest.TestCase):
         self.cli(*init)
         self.cli(*init, ok=False)
         self.cli("check")
+        pack = json.loads((self.port / "recovered/game-pack.json").read_text(encoding="utf-8"))
+        self.assertNotIn("vita", pack)
         self.cli("web")
         site = self.port / "work/web-site/web"
         config = json.loads((site / "config.json").read_text(encoding="utf-8"))
@@ -59,6 +61,23 @@ class TemplateTests(unittest.TestCase):
         metadata.write_bytes(b"metadata")
         (self.game / "GameAssembly.dll").write_bytes(b"binary")
         self.initialize("il2cpp")
+
+    def test_optional_vita_target(self):
+        dll = self.game / "Demo_Data/Managed/Assembly-CSharp.dll"
+        dll.parent.mkdir(parents=True)
+        dll.write_bytes(b"sample")
+        init = ["init", "--name", "Demo", "--version", "1"]
+        path = self.port / "recovered/game-pack.json"
+        for args in (["--target", "vita"], ["--title-id", "DEMO00001"],
+                     ["--target", "vita", "--title-id", "invalid"]):
+            self.cli(*init, *args, ok=False)
+            self.assertFalse(path.exists())
+        self.cli(*init, "--target", "vita", "--title-id", "DEMO00001")
+        self.cli("check")
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["vita"], {
+            "title_id": "DEMO00001", "title": "Demo", "platform": "WindowsPlayer",
+            "data": "ux0:radical-data/DEMO00001/Data",
+        })
 
     def test_incomplete(self):
         (self.game / "Demo_Data").mkdir(parents=True)
